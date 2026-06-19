@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced 3D බෞද්ධ චක්‍රවාට ව්‍යුහය</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body { 
+            overflow: hidden; 
+            background-color: #05050e; 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            color: #fff; 
+            user-select: none;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        #canvas-container { 
+            width: 100vw; 
+            height: 100vh; 
+            display: block;
+        }
+
+        #loading-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #05050e 0%, #0a0a1a 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            font-size: 20px;
+            color: #00e5ff;
+        }
+
+        .spinner {
+            border: 4px solid #1a1e45;
+            border-top: 4px solid #00e5ff;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin-bottom: 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        #error-message {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(255, 100, 100, 0.1);
+            border: 2px solid #ff6464;
+            color: #ffaaaa;
+            padding: 30px;
+            border-radius: 12px;
+            text-align: center;
+            max-width: 500px;
+            display: none;
+            z-index: 10000;
+            font-size: 14px;
+            line-height: 1.8;
+        }
+
+        /* Main UI Panel */
+        #ui-panel { 
+            position: absolute; 
+            top: 20px; 
+            left: 20px; 
+            background: rgba(15, 18, 40, 0.95); 
+            padding: 20px; 
+            border-radius: 12px; 
+            border: 1px solid #3a3f75; 
+            width: 340px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+            backdrop-filter: blur(10px);
+            max-height: 85vh;
+            overflow-y: auto;
+            z-index: 100;
+            display: none;
+        }
+
+        #ui-panel.visible {
+            display: block;
+        }
+
+        #ui-panel::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        #ui-panel::-webkit-scrollbar-track {
+            background: rgba(0,0,0,0.3);
+            border-radius: 3px;
+        }
+
+        #ui-panel::-webkit-scrollbar-thumb {
+            background: #00e5ff;
+            border-radius: 3px;
+        }
+
+        h3 { 
+            margin-top: 0; 
+            color: #00e5ff; 
+            font-size: 18px; 
+            border-bottom: 1px solid #3a3f75;
+            padding-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        h4 {
+            color: #00e5ff;
+            font-size: 14px;
+            margin-top: 15px;
+            margin-bottom: 10px;
+            border-bottom: 1px solid #2a2f55;
+            padding-bottom: 5px;
+        }
+
+        .control-group { 
+            margin-bottom: 18px; 
+        }
+
+        label { 
+            display: block; 
+            font-size: 13px; 
+            margin-bottom: 8px; 
+            color: #b0b5df; 
+        }
+
+        .value-display {
+            display: inline-block;
+            background: #00e5ff;
+            color: #000;
+            padding: 2px 8px;
+            border-radius: 3px;
+            font-weight: bold;
+            margin-left: 5px;
+            font-size: 12px;
+        }
+
+        input[type=range] { 
+            width: 100%; 
+            cursor: pointer;
+            accent-color: #00e5ff;
+            height: 6px;
+        }
+
+        input[type=number] {
+            width: 100%;
+            padding: 6px;
+            background: #1a1e45;
+            border: 1px solid #3a3f75;
+            color: #00e5ff;
+            border-radius: 4px;
+            font-size: 12px;
+        }
+
+        /* Filter Buttons Styling */
+        .btn-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .filter-btn {
+            background: #1a1e45;
+            border: 1px solid #3a3f75;
+            color: #fff;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: 0.3s;
+            flex: 1 1 45%;
+            text-align: center;
+        }
+
+        .filter-btn:hover {
+            background: #2a3065;
+            border-color: #00e5ff;
+        }
+
+        .filter-btn.active {
+            background: #00e5ff;
+            color: #000;
+            font-weight: bold;
+            border-color: #00e5ff;
+        }
+
+        /* Toggle Switches */
+        .toggle-switch {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 50px;
+            height: 24px;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #1a1e45;
+            transition: 0.3s;
+            border-radius: 24px;
+            border: 1px solid #3a3f75;
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 18px;
+            width: 18px;
+            left: 3px;
+            bottom: 2px;
+            background-color: white;
+            transition: 0.3s;
+            border-radius: 50%;
+        }
+
+        input:checked + .slider {
+            background-color: #00e5ff;
+            border-color: #00e5ff;
+        }
+
+        input:checked + .slider:before {
+            transform: translateX(26px);
+        }
+
+        /* Info Box */
+        #info-box {
+            margin-top: 15px;
+            padding: 12px;
+            background: rgba(0, 0, 0, 0.5);
+            border-left: 3px solid #00e5ff;
+            font-size: 12px;
+            color: #d0d5ff;
+            line-height: 1.6;
+            min-height: 60px;
+            border-radius: 4px;
+        }
+
+        /* Stats Display */
+        #stats-box {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(15, 18, 40, 0.95);
+            padding: 15px;
+            border-radius: 12px;
+            border: 1px solid #3a3f75;
+            font-size: 12px;
+            color: #b0b5df;
+            backdrop-filter: blur(10px);
+            min-width: 200px;
+            z-index: 100;
+            display: none;
+        }
+
+        #stats-box.visible {
+            display: block;
+        }
+
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #2a2f55;
+        }
+
+        .stat-item:last-child {
+            border-bottom: none;
+            margin-bottom: 0;
+            padding-bottom: 0;
+        }
+
+        .stat-label {
+            color: #00e5ff;
+        }
+
+        .stat-value {
+            font-weight: bold;
+            color: #fff;
+        }
+
+        /* Instructions */
+        #instructions {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(0,0,0,0.8);
+            padding: 12px 18px;
+            border-radius: 8px;
+            font-size: 11px;
+            color: #aaa;
+            border: 1px solid #333;
+            line-height: 1.6;
+            z-index: 100;
+            display: none;
+        }
+
+        #instructions.visible {
+            display: block;
+        }
+
+        /* Reset Button */
+        .btn-reset {
+            width: 100%;
+            background: #1a1e45;
+            border: 1px solid #3a3f75;
+            color: #fff;
+            padding: 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            cursor: pointer;
+            margin-top: 10px;
+            transition: 0.3s;
+        }
+
+        .btn-reset:hover {
+            background: #2a3065;
+            border-color: #00e5ff;
+        }
+
+        @media (max-width: 768px) {
+            #ui-panel {
+                width: 90%;
+                left: 5%;
+                right: 5%;
+                max-height: 50vh;
+            }
+
+            #stats-box {
+                display: none !important;
+            }
+
+            #instructions {
+                font-size: 10px;
+                padding: 8px 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="loading-screen">
+        <div class="spinner"></div>
+        <div>Loading 3D Chakravala...</div>
+    </div>
+
+    <div id="error-message"></div>
+
+    <div id="canvas-container"></div>
+
+    <div id="ui-panel">
+        <h3>🏔️ විද්‍යාත්මක 3D ගවේෂකය</h3>
+        
+        <div class="control-group">
+            <label>
+                ස්ථර වෙන් කිරීම (Explode)
+                <span class="value-display" id="sep-value">0%</span>
+            </label>
+            <input type="range" id="separation" min="0" max="150" value="0">
+        </div>
+
+        <div class="control-group">
+            <label>
+                භ්‍රමණ වේගය (Rotation Speed)
+                <span class="value-display" id="speed-value">2x</span>
+            </label>
+            <input type="range" id="rotation-speed" min="0" max="10" step="0.5" value="2">
+        </div>
+
+        <h4>📺 දර්ශන අයිතමයන්</h4>
+        <div class="btn-group">
+            <button class="filter-btn active" data-target="all">සියල්ල</button>
+            <button class="filter-btn" data-target="meru">මේරු</button>
+            <button class="filter-btn" data-target="rings">වළලු</button>
+            <button class="filter-btn" data-target="continents">දීප</button>
+            <button class="filter-btn" data-target="base">පිටි</button>
+        </div>
+
+        <h4>⚙️ විශේෂ කරුණු</h4>
+        <div class="control-group toggle-switch">
+            <label>සර්ව සිතින්</label>
+            <label class="switch">
+                <input type="checkbox" id="wireframe-toggle">
+                <span class="slider"></span>
+            </label>
+        </div>
+
+        <div class="control-group toggle-switch">
+            <label>ස්වයංක්‍රිය භ්‍රමණය</label>
+            <label class="switch">
+                <input type="checkbox" id="auto-rotate-toggle" checked>
+                <span class="slider"></span>
+            </label>
+        </div>
+
+        <h4>💫 සඳු/සූර්ය</h4>
+        <div class="control-group">
+            <label>
+                කක්ෂ අරය
+                <span class="value-display" id="orbit-value">65</span>
+            </label>
+            <input type="range" id="orbit-radius" min="30" max="150" value="65">
+        </div>
+
+        <h4>💾 ක්‍රියා</h4>
+        <button class="btn-reset" id="reset-btn">සිටුවම් නැවත සකසන්න</button>
+
+        <div id="info-box">
+            <strong>සම්පූර්ණ චක්‍රවාටය:</strong><br>
+            මහා මේරු පර්වතය කේන්ද්‍ර කරගත්, සප්ත කුලාචල, සතර මහා දීප සහ මහා පොළොව ඇතුළත් සම්පූර්ණ ලෝක ධාතුව.
+        </div>
+    </div>
+
+    <div id="stats-box">
+        <div class="stat-item">
+            <span class="stat-label">FPS:</span>
+            <span class="stat-value" id="fps-stat">60</span>
+        </div>
+        <div class="stat-item">
+            <span class="stat-label">ජ්‍යාමිතිය:</span>
+            <span class="stat-value" id="geometry-stat">0</span>
+        </div>
+    </div>
+
+    <div id="instructions">
+        <strong>පුවරු ඉඟි:</strong><br>
+        🖱️ Click + Drag: කරකැවීම<br>
+        ⌚ Scroll: සූම්<br>
+        🔄 R: නැවත සකසන්න<br>
+        Space: ස්වයංක්‍රිය ටොගල්
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <script>
+        console.log('Starting 3D Chakravala initialization...');
+
+        // Error handler
+        function showError(message) {
+            console.error('ERROR:', message);
+            const errorDiv = document.getElementById('error-message');
+            errorDiv.innerHTML = `<strong>⚠️ Error:</strong><br>${message}`;
+            errorDiv.style.display = 'block';
+            document.getElementById('loading-screen').style.display = 'none';
+        }
+
+        // Check WebGL support
+        if (!window.THREE) {
+            showError('Three.js failed to load. Check internet connection.');
+            throw new Error('Three.js not available');
+        }
+
+        if (!window.THREE.OrbitControls) {
+            showError('OrbitControls failed to load.');
+            throw new Error('OrbitControls not available');
+        }
+
+        console.log('✓ Three.js loaded');
+        console.log('✓ OrbitControls loaded');
+
+        try {
+            // ============================================
+            // 1. SCENE & CAMERA SETUP
+            // ============================================
+            const container = document.getElementById('canvas-container');
+            const scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x05050e);
+            scene.fog = new THREE.Fog(0x05050e, 500, 3000);
+
+            const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 3000);
+            camera.position.set(0, 300, 500);
+
+            const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFShadowShadowMap;
+            renderer.outputColorSpace = THREE.SRGBColorSpace;
+            container.appendChild(renderer.domElement);
+
+            console.log('✓ Scene, camera, and renderer created');
+
+            const controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.maxPolarAngle = Math.PI / 2 + 0.1;
+            controls.autoRotate = true;
+            controls.autoRotateSpeed = 2;
+
+            // ============================================
+            // 2. LIGHTING SETUP
+            // ============================================
+            scene.add(new THREE.AmbientLight(0x303050, 1));
+            
+            const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
+            dirLight.position.set(200, 500, 200);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 2048;
+            dirLight.shadow.mapSize.height = 2048;
+            dirLight.shadow.camera.far = 1500;
+            dirLight.shadow.camera.left = -300;
+            dirLight.shadow.camera.right = 300;
+            dirLight.shadow.camera.top = 300;
+            dirLight.shadow.camera.bottom = -300;
+            scene.add(dirLight);
+
+            console.log('✓ Lighting setup complete');
+
+            // ============================================
+            // 3. GROUPS FOR ORGANIZATION
+            // ============================================
+            const globalGroup = new THREE.Group();
+            scene.add(globalGroup);
+
+            const meruGroup = new THREE.Group();
+            const ringsGroup = new THREE.Group();
+            const oceanDeepaGroup = new THREE.Group();
+            const baseGroup = new THREE.Group();
+            const celestialGroup = new THREE.Group();
+
+            globalGroup.add(meruGroup, ringsGroup, oceanDeepaGroup, baseGroup, celestialGroup);
+
+            // ============================================
+            // 4. BUILD MODELS
+            // ============================================
+            
+            // A. Mount Meru
+            const meruGeom = new THREE.CylinderGeometry(15, 40, 160, 64);
+            const meruMat = new THREE.MeshStandardMaterial({ 
+                color: 0xffd700, 
+                roughness: 0.3, 
+                metalness: 0.6,
+                emissive: 0x332200,
+                emissiveIntensity: 0.2
+            });
+            const meru = new THREE.Mesh(meruGeom, meruMat);
+            meru.position.y = 80;
+            meru.castShadow = true;
+            meru.receiveShadow = true;
+            meruGroup.add(meru);
+
+            const meruCapGeom = new THREE.SphereGeometry(15, 32, 16);
+            const meruCapMat = new THREE.MeshStandardMaterial({ 
+                color: 0xffed4e, 
+                roughness: 0.2,
+                metalness: 0.9,
+                emissive: 0x664400,
+                emissiveIntensity: 0.3
+            });
+            const meruCap = new THREE.Mesh(meruCapGeom, meruCapMat);
+            meruCap.position.y = 160;
+            meruCap.castShadow = true;
+            meruGroup.add(meruCap);
+
+            console.log('✓ Mount Meru created');
+
+            // B. Seven Mountain Rings
+            const ringColors = [0x8b4513, 0xa0522d, 0xcd853f, 0xdeb887, 0xd2b48c, 0xe4d00a, 0xb8860b];
+            for (let i = 0; i < 7; i++) {
+                let radius = 55 + (i * 18);
+                let thickness = 4 - (i * 0.4);
+                let heightOffset = 60 - (i * 8);
+
+                const torGeom = new THREE.TorusGeometry(radius, thickness, 16, 100);
+                const ringMat = new THREE.MeshStandardMaterial({ 
+                    color: ringColors[i], 
+                    roughness: 0.7,
+                    metalness: 0.1
+                });
+                const ringMesh = new THREE.Mesh(torGeom, ringMat);
+                ringMesh.rotation.x = Math.PI / 2;
+                ringMesh.position.y = heightOffset / 2;
+                ringMesh.castShadow = true;
+                ringMesh.receiveShadow = true;
+                ringsGroup.add(ringMesh);
+
+                if (i < 6) {
+                    const waterGeom = new THREE.RingGeometry(radius + thickness, radius + 18 - thickness, 64);
+                    const waterMat = new THREE.MeshStandardMaterial({ 
+                        color: 0x00aaff, 
+                        transparent: true, 
+                        opacity: 0.5, 
+                        side: THREE.DoubleSide,
+                        metalness: 0.8,
+                        roughness: 0.1
+                    });
+                    const waterMesh = new THREE.Mesh(waterGeom, waterMat);
+                    waterMesh.rotation.x = -Math.PI / 2;
+                    waterMesh.position.y = (heightOffset / 2) - 2;
+                    ringsGroup.add(waterMesh);
+                }
+            }
+
+            console.log('✓ Mountain rings and water created');
+
+            // C. Outer Ocean
+            const outerRadius = 240;
+            const oceanGeom = new THREE.CylinderGeometry(outerRadius, outerRadius, 2, 64);
+            const oceanMat = new THREE.MeshStandardMaterial({ 
+                color: 0x0f52ba, 
+                transparent: true, 
+                opacity: 0.4, 
+                roughness: 0.2
+            });
+            const ocean = new THREE.Mesh(oceanGeom, oceanMat);
+            ocean.position.y = 1;
+            ocean.receiveShadow = true;
+            oceanDeepaGroup.add(ocean);
+
+            const wallGeom = new THREE.TorusGeometry(outerRadius + 2, 8, 32, 128);
+            const wallMat = new THREE.MeshStandardMaterial({ 
+                color: 0x2a2a35, 
+                roughness: 0.9
+            });
+            const wall = new THREE.Mesh(wallGeom, wallMat);
+            wall.rotation.x = Math.PI / 2;
+            wall.position.y = 4;
+            wall.castShadow = true;
+            oceanDeepaGroup.add(wall);
+
+            console.log('✓ Ocean created');
+
+            // D. Four Continents
+            const jambuGeom = new THREE.CylinderGeometry(8, 18, 6, 4);
+            const jambuMat = new THREE.MeshStandardMaterial({ color: 0xff3333, roughness: 0.6 });
+            const jambu = new THREE.Mesh(jambuGeom, jambuMat);
+            jambu.position.set(0, 4, 190);
+            jambu.rotation.y = Math.PI / 4;
+            jambu.castShadow = true;
+            jambu.receiveShadow = true;
+            oceanDeepaGroup.add(jambu);
+
+            const uttarGeom = new THREE.BoxGeometry(20, 6, 20);
+            const uttarMat = new THREE.MeshStandardMaterial({ color: 0x33ff55, roughness: 0.6 });
+            const uttar = new THREE.Mesh(uttarGeom, uttarMat);
+            uttar.position.set(0, 4, -190);
+            uttar.castShadow = true;
+            uttar.receiveShadow = true;
+            oceanDeepaGroup.add(uttar);
+
+            const purvaGeom = new THREE.CylinderGeometry(15, 15, 6, 32, 1, false, 0, Math.PI);
+            const purvaMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 });
+            const purva = new THREE.Mesh(purvaGeom, purvaMat);
+            purva.position.set(190, 4, 0);
+            purva.rotation.y = -Math.PI / 2;
+            purva.castShadow = true;
+            purva.receiveShadow = true;
+            oceanDeepaGroup.add(purva);
+
+            const aparaGeom = new THREE.CylinderGeometry(12, 12, 6, 32);
+            const aparaMat = new THREE.MeshStandardMaterial({ color: 0x00ffff, roughness: 0.6 });
+            const apara = new THREE.Mesh(aparaGeom, aparaMat);
+            apara.position.set(-190, 4, 0);
+            apara.castShadow = true;
+            apara.receiveShadow = true;
+            oceanDeepaGroup.add(apara);
+
+            console.log('✓ Continents created');
+
+            // E. Base Layers
+            const pathaviGeom = new THREE.CylinderGeometry(outerRadius+5, outerRadius+5, 40, 64);
+            const pathaviMat = new THREE.MeshStandardMaterial({ color: 0x4d3319, roughness: 0.9 });
+            const pathavi = new THREE.Mesh(pathaviGeom, pathaviMat);
+            pathavi.position.y = -20;
+            pathavi.receiveShadow = true;
+            baseGroup.add(pathavi);
+
+            const jalaGeom = new THREE.CylinderGeometry(outerRadius+5, outerRadius+5, 60, 64);
+            const jalaMat = new THREE.MeshStandardMaterial({ 
+                color: 0x001a33, 
+                transparent: true, 
+                opacity: 0.7,
+                roughness: 0.2
+            });
+            const jala = new THREE.Mesh(jalaGeom, jalaMat);
+            jala.position.y = -70;
+            baseGroup.add(jala);
+
+            const vajuGeom = new THREE.CylinderGeometry(outerRadius+5, outerRadius+5, 80, 64);
+            const vajuMat = new THREE.MeshStandardMaterial({ 
+                color: 0x8a2be2, 
+                transparent: true, 
+                opacity: 0.15
+            });
+            const vaju = new THREE.Mesh(vajuGeom, vajuMat);
+            vaju.position.y = -140;
+            baseGroup.add(vaju);
+
+            console.log('✓ Base layers created');
+
+            // F. Sun & Moon
+            let orbitRadius = 65;
+            
+            const sunGeom = new THREE.SphereGeometry(6, 32, 32);
+            const sunMat = new THREE.MeshBasicMaterial({ color: 0xffd700 });
+            const sun = new THREE.Mesh(sunGeom, sunMat);
+            const sunLight = new THREE.PointLight(0xffeedd, 2, 600);
+            sun.add(sunLight);
+            celestialGroup.add(sun);
+
+            const moonGeom = new THREE.SphereGeometry(4.5, 32, 32);
+            const moonMat = new THREE.MeshStandardMaterial({ 
+                color: 0xccddff, 
+                emissive: 0x223355,
+                emissiveIntensity: 0.8
+            });
+            const moon = new THREE.Mesh(moonGeom, moonMat);
+            celestialGroup.add(moon);
+
+            console.log('✓ Celestial bodies created');
+
+            // ============================================
+            // 5. UI SETUP
+            // ============================================
+            const sepSlider = document.getElementById('separation');
+            const sepValue = document.getElementById('sep-value');
+            const speedSlider = document.getElementById('rotation-speed');
+            const speedValue = document.getElementById('speed-value');
+            const orbitRadiusSlider = document.getElementById('orbit-radius');
+            const orbitValue = document.getElementById('orbit-value');
+            const filterBtns = document.querySelectorAll('.filter-btn');
+            const infoBox = document.getElementById('info-box');
+            const resetBtn = document.getElementById('reset-btn');
+            const wireframeToggle = document.getElementById('wireframe-toggle');
+            const autoRotateToggle = document.getElementById('auto-rotate-toggle');
+            const uiPanel = document.getElementById('ui-panel');
+            const statsBox = document.getElementById('stats-box');
+            const instructions = document.getElementById('instructions');
+
+            const infoData = {
+                'all': '<strong>සම්පූර්ණ චක්‍රවාටය:</strong><br>මහා මේරු පර්වතය කේන්ද්‍ර කරගත්, සප්ත කුලාචල, සතර මහා දීප සහ මහා පොළොව.',
+                'meru': '<strong>මහා මේරු පර්වතය:</strong><br>යොදුන් 168,000ක් උසැති චක්‍රවාටයේ කේන්ද්‍රස්ථානය.',
+                'rings': '<strong>සප්ත කුලාචල:</strong><br>7 පර්වත පන්තිය සහ ඒ අතර ජලය ඇති සාගර.',
+                'continents': '<strong>සතර මහා දීප:</strong><br>රතු පාටින් පෙන්වා ඇත්තේ "ජම්බුද්වීපයයි" (අපේ ලෝකය).',
+                'base': '<strong>මූලික ස්ථර:</strong><br>වායු, ජල සහ පෘතුවි පොළොවල්.'
+            };
+
+            function updateExplosion() {
+                const exp = parseFloat(sepSlider.value);
+                sepValue.textContent = Math.round(exp) + '%';
+                meruGroup.position.y = exp * 3.5;
+                celestialGroup.position.y = exp * 2.0;
+                ringsGroup.position.y = exp * 2.0;
+                oceanDeepaGroup.position.y = exp * 0.5;
+                baseGroup.position.y = -exp * 1.5;
+            }
+
+            sepSlider.addEventListener('input', updateExplosion);
+
+            speedSlider.addEventListener('input', (e) => {
+                speedValue.textContent = parseFloat(e.target.value).toFixed(1) + 'x';
+            });
+
+            orbitRadiusSlider.addEventListener('input', (e) => {
+                orbitRadius = parseFloat(e.target.value);
+                orbitValue.textContent = Math.round(orbitRadius);
+            });
+
+            filterBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    filterBtns.forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    const target = btn.getAttribute('data-target');
+                    infoBox.innerHTML = infoData[target];
+
+                    meruGroup.visible = (target === 'meru' || target === 'all');
+                    ringsGroup.visible = (target === 'rings' || target === 'all');
+                    oceanDeepaGroup.visible = (target === 'continents' || target === 'all');
+                    baseGroup.visible = (target === 'base' || target === 'all');
+                    celestialGroup.visible = (target === 'meru' || target === 'rings' || target === 'all');
+                });
+            });
+
+            wireframeToggle.addEventListener('change', (e) => {
+                globalGroup.traverse((child) => {
+                    if (child.isMesh) {
+                        child.material.wireframe = e.target.checked;
+                    }
+                });
+            });
+
+            autoRotateToggle.addEventListener('change', (e) => {
+                controls.autoRotate = e.target.checked;
+            });
+
+            resetBtn.addEventListener('click', () => {
+                sepSlider.value = 0;
+                speedSlider.value = 2;
+                orbitRadiusSlider.value = 65;
+                wireframeToggle.checked = false;
+                autoRotateToggle.checked = true;
+
+                updateExplosion();
+                speedValue.textContent = '2x';
+                orbitRadius = 65;
+                orbitValue.textContent = '65';
+
+                controls.autoRotate = true;
+                controls.reset();
+                camera.position.set(0, 300, 500);
+
+                globalGroup.traverse((child) => {
+                    if (child.isMesh) {
+                        child.material.wireframe = false;
+                    }
+                });
+
+                filterBtns.forEach(b => b.classList.remove('active'));
+                filterBtns[0].classList.add('active');
+                infoBox.innerHTML = infoData['all'];
+            });
+
+            window.addEventListener('keydown', (e) => {
+                if (e.key === 'r' || e.key === 'R') resetBtn.click();
+                if (e.key === ' ') {
+                    e.preventDefault();
+                    autoRotateToggle.checked = !autoRotateToggle.checked;
+                    controls.autoRotate = autoRotateToggle.checked;
+                }
+            });
+
+            console.log('✓ UI setup complete');
+
+            // ============================================
+            // 6. ANIMATION LOOP
+            // ============================================
+            let orbitAngle = 0;
+            let frameCount = 0;
+            let lastTime = Date.now();
+
+            function animate() {
+                requestAnimationFrame(animate);
+
+                // Orbital mechanics
+                orbitAngle += 0.005;
+                sun.position.x = Math.cos(orbitAngle) * orbitRadius;
+                sun.position.z = Math.sin(orbitAngle) * orbitRadius;
+                sun.position.y = 60 + (parseFloat(sepSlider.value) * 2.0);
+
+                moon.position.x = Math.cos(orbitAngle + Math.PI) * orbitRadius;
+                moon.position.z = Math.sin(orbitAngle + Math.PI) * orbitRadius;
+                moon.position.y = 60 + (parseFloat(sepSlider.value) * 2.0);
+
+                // Global rotation (when not using orbit controls)
+                if (!controls.autoRotate) {
+                    globalGroup.rotation.y += 0.001 * parseFloat(speedSlider.value);
+                }
+
+                // Water animation
+                ringsGroup.children.forEach((child, i) => {
+                    if (child instanceof THREE.Mesh && i % 2 === 1) {
+                        child.rotation.z += 0.0005;
+                    }
+                });
+
+                // Meru pulse
+                const pulse = 1 + Math.sin(Date.now() * 0.001) * 0.02;
+                meru.scale.set(pulse, 1, pulse);
+
+                controls.update();
+                renderer.render(scene, camera);
+
+                // FPS calculation
+                frameCount++;
+                const currentTime = Date.now();
+                if (currentTime - lastTime >= 1000) {
+                    document.getElementById('fps-stat').textContent = frameCount;
+                    document.getElementById('geometry-stat').textContent = renderer.info.memory.geometries;
+                    frameCount = 0;
+                    lastTime = currentTime;
+                }
+            }
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            console.log('✓ Starting animation loop');
+
+            // Hide loading screen and show UI
+            document.getElementById('loading-screen').style.display = 'none';
+            uiPanel.classList.add('visible');
+            statsBox.classList.add('visible');
+            instructions.classList.add('visible');
+
+            console.log('✓✓✓ Chakravala 3D loaded successfully!');
+
+            // Start animation
+            animate();
+
+        } catch (error) {
+            console.error('Fatal error during initialization:', error);
+            showError(`Failed to initialize 3D scene:<br>${error.message}`);
+        }
+    </script>
+</body>
+</html>
